@@ -108,3 +108,14 @@ export async function handleMcp(service: Service, media: Media, request: Request
 	await server.connect(transport);
 	return transport.handleRequest(request);
 }
+
+/** The tools exactly as an MCP client is told about them, so the help page can never drift from what agents see. */
+export async function listTools(service: Service, media: Media): Promise<{ name: string; description: string }[]> {
+	const request = new Request('http://localhost/mcp', {
+		method: 'POST',
+		headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+		body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+	});
+	const reply: { result: { tools: { name: string; description?: string }[] } } = await (await handleMcp(service, media, request)).json();
+	return reply.result.tools.map((tool) => ({ name: tool.name, description: tool.description ?? '' }));
+}

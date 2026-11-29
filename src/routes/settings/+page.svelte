@@ -76,12 +76,7 @@
 		{#if data.watchDir}<p class="small muted">{data.watchedCount} {data.watchedCount === 1 ? 'video' : 'videos'} found.</p>{/if}
 	</section>
 
-	<section class="card stack" aria-labelledby="mcp-heading">
-		<h2 id="mcp-heading">Use Postora from an agent</h2>
-		<p class="muted small">Postora is also an MCP server while it runs, so an agent can list the queue and schedule or publish posts. Add it to Claude Code with:</p>
-		<p><code>claude mcp add --transport http postora {data.mcpUrl}</code></p>
-		<p class="muted small">Other MCP clients: a Streamable HTTP server at <code>{data.mcpUrl}</code>.</p>
-	</section>
+	<p class="muted small">To let an AI agent schedule and publish for you, see <a href="/help">Help: connect an agent</a>.</p>
 </div>
 
 <style>

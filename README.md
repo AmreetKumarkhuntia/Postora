@@ -62,6 +62,8 @@ claude mcp add --transport http postora http://localhost:7496/mcp
 | `posts_run_now` | `post_id` | Publishes now, or retries a failed post |
 | `posts_delete` | `post_id` | Removes a post from the queue or history |
 
+The app's **Help** page has the same steps with copy buttons, plus settings for Cursor and Claude Desktop.
+
 Times are ISO 8601 with an offset, e.g. `2026-12-01T18:00:00+05:30`. Agents and the dashboard go through the same rules and the same queue. Results carry `queue: "staging"` while the queue is on hold; an agent cannot change that switch.
 
 ## How posting works

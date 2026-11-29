@@ -21,6 +21,7 @@
 	<nav aria-label="Main">
 		<a href="/" aria-current={page.url.pathname === '/' ? 'page' : undefined}>Queue</a>
 		<a href="/settings" aria-current={page.url.pathname === '/settings' ? 'page' : undefined}>Settings</a>
+		<a href="/help" aria-current={page.url.pathname === '/help' ? 'page' : undefined}>Help</a>
 	</nav>
 	<div class="status small">
 		{#if data.dryRun}<span class="tag">dry run: nothing is really posted</span>{/if}
