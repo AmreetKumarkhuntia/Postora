@@ -7,13 +7,13 @@
 	let { data }: PageProps = $props();
 
 	type Row = PageProps['data']['upcoming'][number];
-	/** A video picked for scheduling. `file` is set until it has been uploaded. */
-	type Pick = { label: string; source: 'upload' | 'folder'; name: string; title: string; size: number; file?: File };
+	/** `file` is set until it has been uploaded. */
+	type PickedVideo = { label: string; source: 'upload' | 'folder'; name: string; title: string; size: number; file?: File };
 
 	const VIDEO = /\.(mp4|mov|m4v)$/i;
 	const UNIT_MS = { minutes: 60_000, hours: 3_600_000, days: 86_400_000 };
 
-	let picks = $state<Pick[]>([]);
+	let picks = $state<PickedVideo[]>([]);
 	let accountIds = $state<string[]>([]);
 	let caption = $state('');
 	let firstAt = $state(localInput(Math.ceil(Date.now() / 3_600_000) * 3_600_000));
@@ -28,10 +28,8 @@
 	const total = $derived(picks.length * accountIds.length);
 	const labels = $derived(new Map(data.accounts.map((account) => [account.id, account.label])));
 	const freshInFolder = $derived(data.watched.filter((file) => !file.scheduled).length);
-	/** Upcoming posts under a heading per day. */
 	const days = $derived(Map.groupBy(data.upcoming, (post) => dayLabel(post.scheduledAt, data.now)));
 
-	// Keep the queue live while the page is open; the scheduler works whether or not it is.
 	$effect(() => {
 		const timer = setInterval(() => {
 			if (!busy) void invalidateAll();
@@ -58,7 +56,7 @@
 		if (!picked && at >= 0) picks.splice(at, 1);
 	}
 
-	/** Uploads the picked files first, then sends only their names with the form. */
+	/** Uploads the files first, so the form only carries their names. */
 	const schedule: SubmitFunction = async ({ formData, cancel }) => {
 		scheduleProblem = '';
 		try {
@@ -101,7 +99,8 @@
 		if (post.status === 'publishing') return 'Publishing now';
 		if (post.status === 'failed') return 'Failed';
 		if (post.attempts > 0) return `Try ${post.attempts + 1} at ${clock(post.nextAttemptAt)}`;
-		return post.scheduledAt <= data.now ? 'Due, next in line' : '';
+		if (post.scheduledAt > data.now) return '';
+		return data.mode === 'staging' ? 'Held' : 'Due, next in line';
 	}
 </script>
 

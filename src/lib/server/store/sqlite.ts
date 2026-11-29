@@ -1,5 +1,6 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
-import type { NewPost, Post, PostChanges, PostStore, Published, Settings } from '../core/types';
+import type { Post } from '../core/types';
+import type { PostStore, Settings, Store } from './types';
 
 // Columns are named like the Post fields, so rows are Posts without a mapping step.
 const SCHEMA = `
@@ -25,8 +26,8 @@ CREATE INDEX IF NOT EXISTS posts_due ON posts (status, nextAttemptAt);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
 
-/** Opens (and creates) the database at `path`; ":memory:" for tests. */
-export function openStore(path: string): { posts: PostStore; settings: Settings; close(): void } {
+/** `path` is a file, or ":memory:" in tests. */
+export function openStore(path: string): Store {
 	const db = new DatabaseSync(path);
 	try {
 		// Takes and keeps the file lock: a second Postora on the same data stops here instead of posting everything twice.
@@ -45,7 +46,7 @@ export function openStore(path: string): { posts: PostStore; settings: Settings;
 		interrupted: () => all(`SELECT * FROM posts WHERE status = 'publishing' ORDER BY scheduledAt, id`),
 		nextDue: (now) => one(`SELECT * FROM posts WHERE status = 'pending' AND nextAttemptAt <= ? ORDER BY scheduledAt, id LIMIT 1`, now),
 		markPublishing: (id, now) => void changed(`UPDATE posts SET status = 'publishing', startedAt = COALESCE(startedAt, ?) WHERE id = ?`, now, id),
-		markPosted: (id, result: Published, now) =>
+		markPosted: (id, result, now) =>
 			void changed(
 				`UPDATE posts SET status = 'posted', resultId = ?, resultUrl = ?, postedAt = ?, error = NULL WHERE id = ?`,
 				result.id,
@@ -60,7 +61,7 @@ export function openStore(path: string): { posts: PostStore; settings: Settings;
 		open: () => all(`SELECT * FROM posts WHERE status != 'posted' ORDER BY scheduledAt, id`),
 		posted: (limit) => all(`SELECT * FROM posts WHERE status = 'posted' ORDER BY postedAt DESC, id DESC LIMIT ?`, limit),
 		get: (id) => one(`SELECT * FROM posts WHERE id = ?`, id),
-		create: (post: NewPost, now) =>
+		create: (post, now) =>
 			one(
 				`INSERT INTO posts (accountId, platform, mediaPath, title, caption, scheduledAt, nextAttemptAt, createdAt)
 				 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
@@ -73,7 +74,7 @@ export function openStore(path: string): { posts: PostStore; settings: Settings;
 				post.scheduledAt,
 				now,
 			)!,
-		update: (id, changes: PostChanges) =>
+		update: (id, changes) =>
 			changed(
 				`UPDATE posts SET title = ?, caption = ?, scheduledAt = ?, nextAttemptAt = ?, status = 'pending', attempts = 0, error = NULL
 				 WHERE id = ? AND status IN ('pending', 'failed')`,

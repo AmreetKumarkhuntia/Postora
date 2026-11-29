@@ -7,7 +7,7 @@ import { error, json } from '@sveltejs/kit';
 import { app } from '#lib/server/app.ts';
 import type { RequestHandler } from './$types';
 
-/** Stores one uploaded video; the body is streamed to disk, never held in memory. */
+/** Stores one uploaded video. The body is streamed to disk, never held in memory. */
 export const PUT: RequestHandler = async ({ request, url }) => {
 	if (!request.body) error(400, 'Send the video as the request body.');
 	let path: string;
@@ -19,7 +19,7 @@ export const PUT: RequestHandler = async ({ request, url }) => {
 	try {
 		await pipeline(Readable.fromWeb(request.body as ReadableStream), createWriteStream(path));
 	} catch (e) {
-		rmSync(path, { force: true }); // no half-written video left behind
+		rmSync(path, { force: true });
 		throw e;
 	}
 	return json({ name: basename(path) });

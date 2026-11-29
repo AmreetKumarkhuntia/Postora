@@ -1,5 +1,3 @@
-/** Shared vocabulary. Nothing here knows about SQLite, sociocon, SvelteKit or MCP. */
-
 export type Status = 'pending' | 'publishing' | 'posted' | 'failed';
 
 /** One video going to one account. */
@@ -8,20 +6,19 @@ export interface Post {
 	/** sociocon account id, e.g. "youtube:UCabc". */
 	accountId: string;
 	platform: string;
-	/** Absolute path of the video on this machine. */
+	/** Absolute path on this machine. */
 	mediaPath: string;
-	/** YouTube title. Unused on Instagram. */
+	/** YouTube title; unused on Instagram. */
 	title: string;
 	/** Reel caption, or YouTube description. */
 	caption: string;
-	/** Epoch ms the user asked for. */
 	scheduledAt: number;
 	status: Status;
 	/** Failed tries so far. */
 	attempts: number;
-	/** Epoch ms of the next try: scheduledAt at first, later pushed back by retries. */
+	/** scheduledAt at first, pushed back by each retry. */
 	nextAttemptAt: number;
-	/** Epoch ms of the very first try. Never reset, so "did it already go out?" has a starting point. */
+	/** Time of the first try. Never reset: it is where "did this already go out?" starts looking. */
 	startedAt: number | null;
 	error: string | null;
 	resultId: string | null;
@@ -30,13 +27,14 @@ export interface Post {
 	createdAt: number;
 }
 
+export type NewPost = Pick<Post, 'accountId' | 'platform' | 'mediaPath' | 'title' | 'caption' | 'scheduledAt'>;
+export type PostChanges = Pick<Post, 'title' | 'caption' | 'scheduledAt'>;
+export type PostText = Pick<Post, 'title' | 'caption'>;
+
 export interface Published {
 	id: string;
 	url?: string;
 }
-
-/** An error no retry can fix (missing file, invalid input). The scheduler fails the post at once. */
-export class PermanentError extends Error {}
 
 /** What the scheduler needs from storage. */
 export interface PostQueue {
@@ -50,64 +48,35 @@ export interface PostQueue {
 	markFailed(id: number, attempts: number, error: string): void;
 }
 
-/** One platform: how a post is checked, published and looked up. The scheduler uses the last two. */
+/** One platform. */
 export interface Publisher {
-	/** Why the platform would refuse this text, before anything is stored. Undefined when it is fine. */
-	check(text: Pick<Post, 'title' | 'caption'>): string | undefined;
+	/** Why the platform would refuse this text, if it would. */
+	check(text: PostText): string | undefined;
 	publish(post: Post): Promise<Published>;
 	/** The post on the platform if it is already live, so a retry never posts twice. */
 	findPublished(post: Post): Promise<Published | undefined>;
 }
 
-export interface NewPost {
-	accountId: string;
-	platform: string;
-	mediaPath: string;
-	title: string;
-	caption: string;
-	scheduledAt: number;
+export interface SchedulerDeps {
+	queue: PostQueue;
+	publisher(platform: string): Publisher | undefined;
+	/** While this returns true nothing is published and the queue is left as it is. */
+	paused?: () => boolean;
+	now?: () => number;
+	retryDelaysMs?: number[];
+	onPosted?: (post: Post) => void;
+	log?: (message: string, error?: unknown) => void;
 }
 
-export type PostChanges = Pick<Post, 'title' | 'caption' | 'scheduledAt'>;
-
-/** Storage as the rest of the app sees it. */
-export interface PostStore extends PostQueue {
-	/** Everything not posted yet, oldest first. */
-	open(): Post[];
-	/** Latest posted, newest first. */
-	posted(limit: number): Post[];
-	get(id: number): Post | undefined;
-	create(post: NewPost, now: number): Post;
-	/** Edits a pending or failed post and arms it again. False if it cannot be edited. */
-	update(id: number, changes: PostChanges): boolean;
-	/** Makes a pending or failed post due now with a fresh set of retries. */
-	runNow(id: number, now: number): boolean;
-	/** Deletes unless it is publishing right now. */
-	remove(id: number): boolean;
-	/** True while a post that is not posted yet still needs this file. */
-	mediaInUse(mediaPath: string): boolean;
-	/** Every file any post refers to. */
-	mediaPaths(): string[];
+export interface SchedulerStatus {
+	lastTickAt: number;
+	busy: boolean;
 }
 
-export interface Settings {
-	get(key: string): string | undefined;
-	set(key: string, value: string): void;
-}
-
-export interface Account {
-	id: string;
-	platform: string;
-	label: string;
-	/** Set when the login cannot renew itself (Instagram, about 60 days). */
-	expiresAt?: string;
-}
-
-/** Connected accounts, whoever keeps them. */
-export interface Accounts {
-	platforms: string[];
-	list(): Account[];
-	/** Runs the platform's login in the browser of this machine. */
-	connect(platform: string): Promise<Account[]>;
-	disconnect(id: string): Promise<void>;
+export interface Scheduler {
+	/** Works the queue once. A call during a run joins that run, which re-reads the queue after every post. */
+	tick(): Promise<void>;
+	start(intervalMs?: number): void;
+	stop(): void;
+	status(): SchedulerStatus;
 }

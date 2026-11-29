@@ -1,0 +1,10 @@
+Postora is installed together with software from other authors.
+
+Node.js (node.exe)
+  The JavaScript runtime Postora runs on. Copyright Node.js contributors, MIT License.
+  Full text, including the licenses of the components built into Node.js:
+  https://github.com/nodejs/node/blob/main/LICENSE
+
+npm packages (node_modules)
+  Each package folder contains its own license file. The directly used packages are
+  sociocon (ISC), @modelcontextprotocol/sdk (MIT) and zod (MIT).

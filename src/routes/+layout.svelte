@@ -1,11 +1,14 @@
 <script lang="ts">
 	import '../app.css';
+	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import favicon from '#lib/assets/favicon.svg';
 	import { clock, when } from '#lib/format.ts';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
+
+	const staging = $derived(data.mode === 'staging');
 </script>
 
 <svelte:head>
@@ -19,20 +22,33 @@
 		<a href="/" aria-current={page.url.pathname === '/' ? 'page' : undefined}>Queue</a>
 		<a href="/settings" aria-current={page.url.pathname === '/settings' ? 'page' : undefined}>Settings</a>
 	</nav>
-	<p class="status small">
-		<span class="dot" class:busy={data.scheduler.busy}></span>
+	<div class="status small">
+		{#if data.dryRun}<span class="tag">dry run: nothing is really posted</span>{/if}
+		<span class="dot" class:busy={data.scheduler.busy} class:held={staging}></span>
 		{#if data.scheduler.busy}
 			Publishing now
+		{:else if staging}
+			On hold
 		{:else if data.scheduler.lastTickAt}
 			Running, last check {clock(data.scheduler.lastTickAt)}
 		{:else}
 			Starting
 		{/if}
-		{#if data.dryRun}<span class="tag">dry run: nothing is really posted</span>{/if}
-	</p>
+		<!-- The action lives on the queue page; stay on whichever page the switch was used from. -->
+		<form method="POST" action="/?/mode" use:enhance={() => ({ update }) => update({ navigate: false, reset: false })}>
+			<input type="hidden" name="mode" value={staging ? 'publishing' : 'staging'} />
+			<button class="mode" role="switch" aria-checked={!staging} aria-label="Publish the queue">
+				<span class="track"><span class="thumb"></span></span>
+				{staging ? 'Staging' : 'Publishing'}
+			</button>
+		</form>
+	</div>
 </header>
 
 <main>
+	{#if staging}
+		<p class="notice" role="status"><strong>Staging:</strong> the queue is on hold. Nothing is posted, even when due, until you switch to Publishing.</p>
+	{/if}
 	{#each data.expiring as login (login.label)}
 		<p class="notice">
 			{#if login.expired}
@@ -96,6 +112,43 @@
 
 	.dot.busy {
 		background: var(--accent);
+	}
+
+	.dot.held {
+		background: var(--muted);
+	}
+
+	.mode {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.3rem 0.7rem 0.3rem 0.4rem;
+		border-radius: 99px;
+		font-weight: 600;
+	}
+
+	.track {
+		display: flex;
+		width: 2rem;
+		padding: 2px;
+		border-radius: 99px;
+		background: var(--muted);
+	}
+
+	.thumb {
+		width: 0.85rem;
+		height: 0.85rem;
+		border-radius: 50%;
+		background: var(--surface);
+		transition: margin-left 0.15s;
+	}
+
+	.mode[aria-checked='true'] .track {
+		background: var(--ok);
+	}
+
+	.mode[aria-checked='true'] .thumb {
+		margin-left: auto;
 	}
 
 	main {

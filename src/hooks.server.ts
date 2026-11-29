@@ -2,7 +2,6 @@ import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { building } from '$app/env';
 import { app } from '#lib/server/app.ts';
 
-/** Runs once when the server starts: from here on the queue is worked, whether or not a browser is open. */
 export const init: ServerInit = () => {
 	// The build runs the app to analyse it; that must never touch the queue.
 	if (!building) app().scheduler.start();

@@ -1,26 +1,11 @@
-import { PermanentError, type Post, type PostQueue, type Publisher } from './types';
+import { PermanentError } from './errors';
+import type { Post, Scheduler, SchedulerDeps } from './types';
 
-/** Wait before retry 1, 2, … A post that fails once more after the last one is marked failed. */
+/** Wait before retry 1, 2, … One more failure after the last wait marks the post failed. */
 export const RETRY_DELAYS_MS = [1, 5, 30, 120, 360].map((minutes) => minutes * 60_000);
 
-export interface SchedulerDeps {
-	queue: PostQueue;
-	/** The publisher for a platform name, if there is one. */
-	publisher(platform: string): Publisher | undefined;
-	now?: () => number;
-	retryDelaysMs?: number[];
-	/** Called after a post went out (the app frees its media copy here). */
-	onPosted?: (post: Post) => void;
-	log?: (message: string, error?: unknown) => void;
-}
-
-export type Scheduler = ReturnType<typeof createScheduler>;
-
-/**
- * Posts whatever is due, one post at a time, oldest first.
- * Posts missed while the app was down are simply due, so catching up is the normal path.
- */
-export function createScheduler(deps: SchedulerDeps) {
+/** Posts whatever is due, one at a time, oldest first. Posts missed while the app was down are simply due. */
+export function createScheduler(deps: SchedulerDeps): Scheduler {
 	const { queue } = deps;
 	const now = deps.now ?? Date.now;
 	const delays = deps.retryDelaysMs ?? RETRY_DELAYS_MS;
@@ -54,12 +39,12 @@ export function createScheduler(deps: SchedulerDeps) {
 
 	async function run(): Promise<void> {
 		lastTickAt = now();
+		if (deps.paused?.()) return;
 		// One post at a time and nothing is in flight here, so "publishing" means the app stopped mid-post.
 		for (const post of queue.interrupted()) retryLater(post, new Error('Postora stopped while this post was publishing.'));
-		for (let post = queue.nextDue(now()); post; post = queue.nextDue(now())) await attempt(post);
+		for (let post = queue.nextDue(now()); post && !deps.paused?.(); post = queue.nextDue(now())) await attempt(post);
 	}
 
-	/** Runs the queue once. A call during a run joins that run, which re-reads the queue after every post. */
 	function tick(): Promise<void> {
 		running ??= run()
 			.catch((error) => log('tick failed', error))
@@ -69,11 +54,11 @@ export function createScheduler(deps: SchedulerDeps) {
 
 	return {
 		tick,
-		start(intervalMs = 30_000): void {
+		start(intervalMs = 30_000) {
 			timer ??= setInterval(() => void tick(), intervalMs);
 			void tick();
 		},
-		stop(): void {
+		stop() {
 			clearInterval(timer);
 			timer = undefined;
 		},

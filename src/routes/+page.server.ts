@@ -1,7 +1,9 @@
 import { fail } from '@sveltejs/kit';
 import { app } from '#lib/server/app.ts';
 import type { Post } from '#lib/server/core/types.ts';
-import { displayName, type MediaSource } from '#lib/server/media.ts';
+import { displayName } from '#lib/server/media/media.ts';
+import type { MediaSource } from '#lib/server/media/types.ts';
+import type { Mode } from '#lib/server/service/types.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const UNIT_MS = { minutes: 60_000, hours: 3_600_000, days: 86_400_000 };
@@ -9,19 +11,19 @@ const UNIT_MS = { minutes: 60_000, hours: 3_600_000, days: 86_400_000 };
 const withFile = (post: Post) => ({ ...post, file: displayName(post.mediaPath) });
 
 export const load: PageServerLoad = () => {
-	const { upcoming, failed, posted } = app().service.overview();
+	const { service } = app();
+	const { upcoming, failed, posted } = service.overview();
 	return {
 		upcoming: upcoming.map(withFile),
 		failed: failed.map(withFile),
 		posted: posted.map(withFile),
-		accounts: app().service.accounts(),
-		watchDir: app().service.watchDir(),
-		watched: app().service.watched().map(({ name, size, scheduled }) => ({ name, size, scheduled })),
+		accounts: service.accounts(),
+		watchDir: service.watchDir(),
+		watched: service.watched().map(({ name, size, scheduled }) => ({ name, size, scheduled })),
 		now: Date.now(),
 	};
 };
 
-/** Runs one service call; what it throws is a message for the user. */
 function act(run: () => unknown) {
 	try {
 		run();
@@ -34,7 +36,7 @@ function act(run: () => unknown) {
 // dashboard is opened on the same PC; send epoch ms from the browser if it is ever opened elsewhere.
 const localTime = (value: FormDataEntryValue | null) => new Date(String(value ?? '')).getTime();
 
-/** The videos picked in the browser: only a source and a file name ever cross the wire, never a path. */
+/** Only a source and a file name ever come from the browser, never a path. */
 function pickedVideos(raw: FormDataEntryValue | null): { mediaPath: string; title: string }[] {
 	const items: unknown = JSON.parse(String(raw ?? '[]'));
 	if (!Array.isArray(items)) throw new Error('Pick at least one video.');
@@ -75,5 +77,9 @@ export const actions: Actions = {
 	remove: async ({ request }) => {
 		const form = await request.formData();
 		return act(() => app().service.remove(Number(form.get('id'))));
+	},
+	mode: async ({ request }) => {
+		const form = await request.formData();
+		return act(() => app().service.setMode(String(form.get('mode')) as Mode));
 	},
 };

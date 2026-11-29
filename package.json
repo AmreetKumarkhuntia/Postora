@@ -1,6 +1,6 @@
 {
 	"name": "postora",
-	"version": "0.0.1",
+	"version": "0.1.0",
 	"description": "Schedule YouTube Shorts and Instagram Reels from a local dashboard or an agent",
 	"private": true,
 	"type": "module",
@@ -15,6 +15,7 @@
 		"dev": "vite dev",
 		"build": "vite build",
 		"start": "node start.js",
+		"installer": "node scripts/build-installer.js",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",

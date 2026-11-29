@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { openStore } from '../store/sqlite';
-import { createScheduler, RETRY_DELAYS_MS } from './scheduler';
-import { PermanentError, type Post, type Published, type Publisher } from './types';
+import { PermanentError } from '#lib/server/core/errors.ts';
+import { createScheduler, RETRY_DELAYS_MS } from '#lib/server/core/scheduler.ts';
+import type { Post, Published, Publisher } from '#lib/server/core/types.ts';
+import { openStore } from '#lib/server/store/sqlite.ts';
 
 const MINUTE = 60_000;
 
@@ -9,6 +10,7 @@ const MINUTE = 60_000;
 function setup(publish: (post: Post) => Promise<Published> = async (post) => ({ id: `live-${post.id}` })) {
 	const { posts } = openStore(':memory:');
 	const clock = { now: 1_000 * MINUTE };
+	const hold = { paused: false };
 	const published: string[] = [];
 	const live = new Map<number, Published>();
 	const platform: Publisher = {
@@ -20,10 +22,16 @@ function setup(publish: (post: Post) => Promise<Published> = async (post) => ({ 
 		},
 		findPublished: async (post) => live.get(post.id),
 	};
-	const scheduler = createScheduler({ queue: posts, publisher: (name) => (name === 'youtube' ? platform : undefined), now: () => clock.now, log: () => {} });
+	const scheduler = createScheduler({
+		queue: posts,
+		publisher: (name) => (name === 'youtube' ? platform : undefined),
+		paused: () => hold.paused,
+		now: () => clock.now,
+		log: () => {},
+	});
 	const add = (title: string, minutesFromNow: number, platformName = 'youtube') =>
 		posts.create({ accountId: 'youtube:1', platform: platformName, mediaPath: `/v/${title}.mp4`, title, caption: '', scheduledAt: clock.now + minutesFromNow * MINUTE }, clock.now);
-	return { posts, clock, published, live, scheduler, add };
+	return { posts, clock, hold, published, live, scheduler, add };
 }
 
 describe('scheduler', () => {
@@ -54,7 +62,7 @@ describe('scheduler', () => {
 			expect(waiting.nextAttemptAt).toBe(clock.now + delay);
 
 			clock.now += delay - 1;
-			await scheduler.tick(); // not due yet: nothing happens
+			await scheduler.tick();
 			expect(posts.get(post.id)!.attempts).toBe(waiting.attempts);
 			clock.now += 1;
 		}
@@ -79,10 +87,10 @@ describe('scheduler', () => {
 	it('does not post twice when the app stopped after the platform took the post', async () => {
 		const { posts, clock, published, live, scheduler, add } = setup();
 		const post = add('interrupted', 0);
-		posts.markPublishing(post.id, clock.now); // the previous run died here
+		posts.markPublishing(post.id, clock.now);
 		live.set(post.id, { id: 'already-live', url: 'https://example.test/1' });
 
-		await scheduler.tick(); // sees the interrupted post and queues one retry
+		await scheduler.tick();
 		expect(posts.get(post.id)).toMatchObject({ status: 'pending', attempts: 1 });
 		clock.now += RETRY_DELAYS_MS[0]!;
 		await scheduler.tick();
@@ -116,10 +124,43 @@ describe('scheduler', () => {
 
 		const run = scheduler.tick();
 		add('second', 0);
-		expect(scheduler.tick()).toBe(run); // joins the run instead of starting a second one
+		expect(scheduler.tick()).toBe(run);
 		release();
 		await run;
 
 		expect(published).toEqual(['first', 'second']);
+	});
+
+	it('holds everything while paused, including an interrupted post, and catches up after', async () => {
+		const { posts, clock, hold, published, scheduler, add } = setup();
+		const overdue = add('overdue', -60);
+		const interrupted = add('interrupted', -30);
+		posts.markPublishing(interrupted.id, clock.now);
+		hold.paused = true;
+
+		await scheduler.tick();
+		expect(published).toEqual([]);
+		expect(posts.get(overdue.id)).toMatchObject({ status: 'pending', attempts: 0 });
+		expect(posts.get(interrupted.id)!.status).toBe('publishing');
+
+		hold.paused = false;
+		await scheduler.tick();
+		expect(published).toEqual(['overdue']);
+		clock.now += RETRY_DELAYS_MS[0]!;
+		await scheduler.tick();
+		expect(published).toEqual(['overdue', 'interrupted']);
+	});
+
+	it('stops after the post in flight when paused during a run', async () => {
+		const { hold, published, scheduler, add } = setup(async (post) => {
+			hold.paused = true;
+			return { id: `live-${post.id}` };
+		});
+		add('first', -2);
+		add('second', -1);
+
+		await scheduler.tick();
+
+		expect(published).toEqual(['first']);
 	});
 });

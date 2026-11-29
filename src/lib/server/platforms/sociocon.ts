@@ -1,22 +1,15 @@
 import { existsSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { AccountStore, InstagramConnector, YouTubeConnector } from 'sociocon';
-import { PermanentError, type Accounts, type Post, type Publisher } from '../core/types';
-
-/** Reel fields Postora reads from sociocon's listMedia (typed `unknown[]` there). */
-interface Reel {
-	id: string;
-	caption?: string;
-	permalink?: string;
-	timestamp?: string;
-}
+import { PermanentError } from '../core/errors';
+import type { Post, Publisher } from '../core/types';
+import type { Platforms, Reel } from './types';
 
 // shortcut: "already posted?" matches a recent item by title/caption, so two posts with identical text to one
 // account inside the same retry window can be mistaken for each other; store sociocon ids if it ever supports an idempotency key.
 const SKEW_MS = 60_000;
 const since = (time: string | undefined, post: Post) => time !== undefined && Date.parse(time) >= (post.startedAt ?? 0) - SKEW_MS;
 
-/** Adds the checks every publisher needs, whatever the platform. */
 function checked(publisher: Publisher): Publisher {
 	return {
 		check: (text) => publisher.check(text),
@@ -34,8 +27,8 @@ function checked(publisher: Publisher): Publisher {
 	};
 }
 
-/** The sociocon side of Postora: who is connected, and how a Post becomes a Short or a Reel. */
-export function createSociocon(dryRun = false): { accounts: Accounts; publisher(platform: string): Publisher | undefined } {
+/** `dryRun` walks the whole queue without touching any account. */
+export function createSociocon(dryRun = false): Platforms {
 	const store = new AccountStore();
 	// A connector caches its API client per account, so make one per call: a login renewed elsewhere is picked up at once.
 	const connectors = {
@@ -87,7 +80,6 @@ export function createSociocon(dryRun = false): { accounts: Accounts; publisher(
 		},
 	};
 
-	// POSTORA_DRY_RUN=1: goes through the whole queue without touching any account.
 	const pretend = (real: Publisher): Publisher => ({
 		check: real.check,
 		async publish(post) {

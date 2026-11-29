@@ -1,8 +1,9 @@
-// Starts Postora on this PC and shows the dashboard: `npm start` after `npm run build`.
+// Production entry: `npm start` after `npm run build`, and what the installed shortcut runs.
 import { spawn } from 'node:child_process';
 
+process.title = 'Postora';
 process.env.HOST ??= '127.0.0.1'; // the dashboard has no login, so it never listens on the network
-process.env.PORT ??= '4310';
+process.env.PORT ??= '7496';
 process.env.ORIGIN ??= `http://localhost:${process.env.PORT}`;
 process.env.BODY_SIZE_LIMIT ??= 'Infinity'; // video uploads
 
