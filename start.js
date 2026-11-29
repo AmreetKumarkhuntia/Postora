@@ -1,4 +1,4 @@
-// Production entry: `npm start` after `npm run build`, and what the installed shortcut runs.
+// Entry of the Node app: `npm start` after `npm run build`, and what the desktop shell runs as its hidden child.
 import { spawn } from 'node:child_process';
 
 process.title = 'Postora';

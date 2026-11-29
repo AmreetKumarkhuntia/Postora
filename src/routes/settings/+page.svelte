@@ -26,8 +26,8 @@
 	<section class="card stack" aria-labelledby="accounts-heading">
 		<h2 id="accounts-heading">Accounts</h2>
 		<p class="muted small">
-			Logins are kept by sociocon in this PC's credential store and shared with its MCP server. App keys are added once with
-			<code>npx sociocon setup</code>.
+			Logins are kept by sociocon in this PC's credential store and shared with its MCP server. App keys are added once: right-click
+			Postora's tray icon and choose <strong>Set up app keys</strong>, or run <code>npx sociocon setup</code>.
 		</p>
 
 		<ul class="accounts">

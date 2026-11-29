@@ -24,5 +24,7 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
 build/
-# Installer staging and output
+# Desktop app: staged Node app, Rust build output, generated schemas
 /dist
+/src-tauri/target
+/src-tauri/gen

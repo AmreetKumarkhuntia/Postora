@@ -1,16 +1,20 @@
 # Postora
 
-Schedule YouTube Shorts and Instagram Reels from a dashboard on your own PC, or from an agent over MCP. Postora stays running, posts each video when it is due, and after any downtime posts whatever it missed.
+Schedule YouTube Shorts and Instagram Reels from a desktop app on your own PC, or from an agent over MCP. Postora stays running, posts each video when it is due, and after any downtime posts whatever it missed.
 
 Posting goes through [sociocon](https://github.com/AmreetKumarkhuntia/sociocon), used as a library. Postora shares sociocon's accounts and app keys, so anything connected through the sociocon MCP server already works here.
 
 ## Install
 
-**Windows installer:** download `Postora-Setup-<version>.exe` from the [releases page](https://github.com/AmreetKumarkhuntia/Postora/releases) and run it. It installs for your user only (no admin rights), brings its own Node.js, and can start Postora when you sign in. Windows shows an "unknown publisher" warning because the installer is not code-signed: choose *More info → Run anyway*.
+**Windows app:** download `Postora_<version>_x64-setup.exe` from the [releases page](https://github.com/AmreetKumarkhuntia/Postora/releases) and run it. It installs for your user only (no admin rights) and brings its own Node.js. Windows shows an "unknown publisher" warning because the installer is not code-signed: choose *More info → Run anyway*.
 
-The Start Menu gets two entries: **Postora**, and **Set up app keys** for pasting the Google and Meta app keys once (see the sociocon README for creating those apps).
+Postora is one app: a window with the dashboard, and an icon in the system tray.
 
-**From source** (Node.js 22.13 or newer):
+- Closing the window does not stop it. It keeps posting from the tray; click the tray icon to bring the window back.
+- Right-click the tray icon for **Set up app keys** (paste the Google and Meta app keys once; see the sociocon README for creating those apps), **Start when I sign in**, and **Quit**, which stops posting.
+- Starting Postora a second time only brings the window up.
+
+**From source, without the desktop shell** (Node.js 22.13 or newer):
 
 ```sh
 npm install
@@ -18,9 +22,7 @@ npm run build
 npm start
 ```
 
-On Windows you can double-click `postora.cmd` instead of `npm start`. App keys are saved once with `npx sociocon setup`.
-
-Either way the dashboard is at <http://localhost:7496> and opens in its own window. Starting Postora a second time only brings the window up. It appears as a minimised console window called Postora; closing that window stops it.
+This serves the dashboard at <http://localhost:7496> and opens it in a browser app window; closing the terminal stops it. On Windows you can double-click `postora.cmd` instead. App keys are saved once with `npx sociocon setup`.
 
 ## Using the dashboard
 
@@ -38,7 +40,7 @@ Either way the dashboard is at <http://localhost:7496> and opens in its own wind
 
 **Settings**
 
-- Connect or disconnect YouTube and Instagram accounts. The login opens in a browser tab on this PC.
+- Connect or disconnect YouTube and Instagram accounts. The login opens in your browser.
 - Set the watched folder: videos in it can be scheduled without uploading. Postora never changes or deletes them.
 - The command to add Postora to an agent.
 
@@ -72,7 +74,7 @@ Times are ISO 8601 with an offset, e.g. `2026-12-01T18:00:00+05:30`. Agents and 
 
 ## Limits
 
-- The PC must be on and Postora running for a post to go out on time.
+- The PC must be on and Postora running (window open or in the tray) for a post to go out on time.
 - Instagram logins end after about 60 days. The dashboard warns a week ahead; reconnect in Settings.
 - Platform quotas apply: about 100 YouTube uploads a day per Google Cloud project, 50 to 100 Instagram API posts per 24 hours per account.
 - Two posts with identical text to the same account within the same retry window can be mistaken for each other by the double-post check.
@@ -80,26 +82,27 @@ Times are ISO 8601 with an offset, e.g. `2026-12-01T18:00:00+05:30`. Agents and 
 
 ## Data and settings
 
-Everything is in `~/.postora/`: `postora.db` (queue, history, settings) and `media/` (uploaded copies). Accounts and tokens stay in sociocon's `~/.sociocon/` and the OS keychain. Uninstalling leaves all of this in place.
+Everything is in `~/.postora/`: `postora.db` (queue, history, settings) and `media/` (uploaded copies). Accounts and tokens stay in sociocon's `~/.sociocon/` and the OS keychain. Uninstalling leaves all of this in place. When the app does not come up, what its Node part printed is in `%LOCALAPPDATA%\com.postora.desktop\logs\server.log`.
 
 | Environment variable | Default | Meaning |
 |---|---|---|
 | `PORT` | `7496` | Port of the dashboard and MCP endpoint |
 | `POSTORA_DATA_DIR` | `~/.postora` | Where the database and uploads live |
 | `POSTORA_DRY_RUN` | | `1`: go through the whole queue without posting anything |
-| `POSTORA_NO_OPEN` | | `1`: do not open the window on start |
+| `POSTORA_NO_OPEN` | | `1`: `npm start` does not open a window |
 
 Only one Postora can use a data folder at a time; a second one stops with "already running".
 
 ## Development
 
 ```sh
-npm run dev      # dashboard with hot reload (restart it after changing anything under src/lib/server)
-npm test         # tests in test/
-npm run check    # type check
+npm run dev          # dashboard with hot reload at http://localhost:7496 (restart it after changing anything under src/lib/server)
+npm run tauri dev    # the same, inside the desktop window (needs Rust)
+npm test             # tests in test/
+npm run check        # type check
 ```
 
-Do not run `npm run dev` while the built app is running on the same data folder.
+Do not run a dev server while the installed app is running: both would use the same data folder and port.
 
 ### Layout
 
@@ -117,22 +120,24 @@ src/lib/server/
   app.ts        wires the parts together
 src/routes/     dashboard pages, upload endpoint, /mcp: thin callers of the service
 test/           scheduler and service tests, on an in-memory database with scripted platforms
-start.js        production entry: local-only defaults, opens the window
-installer/      Inno Setup definition
-scripts/        build-installer.js
+start.js        entry of the Node app: local-only defaults
+src-tauri/      the desktop shell (Rust, Tauri): window, tray icon, runs the Node app as a hidden child
+scripts/        stage-app.js: collects what the desktop app ships into dist/app
 ```
+
+The desktop shell holds no Postora logic. It starts the Node app from its resources folder, waits for the dashboard to answer, and shows it. The Node app works the same without it.
 
 Adding a platform: add a publisher (and its connector) in `platforms/sociocon.ts`. Nothing else changes.
 
 ### Releasing (from a Windows PC)
 
-Needs [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`) and the GitHub CLI.
+Needs Rust and the GitHub CLI.
 
 ```sh
-npm version <new version> --no-git-tag-version
-npm run installer        # builds dist/Postora-Setup-<version>.exe
+npm version <new version> --no-git-tag-version    # also set the same version in src-tauri/Cargo.toml
+npm run bundle           # builds src-tauri/target/release/bundle/nsis/Postora_<version>_x64-setup.exe
 git commit -am "chore(release): <version>" && git push
-gh release create v<version> dist/Postora-Setup-<version>.exe --title "Postora <version>" --generate-notes
+gh release create v<version> src-tauri/target/release/bundle/nsis/Postora_<version>_x64-setup.exe --title "Postora <version>" --generate-notes
 ```
 
-`npm run installer` builds the app, installs production-only dependencies into `dist/app`, copies the Node.js that runs the build next to them, and wraps it all with Inno Setup.
+`npm run bundle` builds the Node app, installs production-only dependencies into `dist/app`, copies the Node.js that runs the build next to them, compiles the shell, and packs it all into an NSIS installer.
