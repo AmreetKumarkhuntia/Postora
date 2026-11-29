@@ -65,6 +65,8 @@ export interface Service {
 	/** Makes a post due now, or retries a failed one. */
 	runNow(id: number): Post;
 	remove(id: number): void;
+	/** The video file of a post, while it still exists. */
+	postMedia(id: number): string;
 	mode(): Mode;
 	/** Kept across restarts. */
 	setMode(mode: Mode): void;

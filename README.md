@@ -26,14 +26,27 @@ This serves the dashboard at <http://localhost:7496> and opens it in a browser a
 
 ## Using the dashboard
 
+The sidebar has four pages: Queue, Calendar, Settings and Help. The Publishing / Staging switch sits at its bottom.
+
+**New post** (button on the Queue and Calendar pages)
+
+- Drop or choose videos, or tick videos from the watched folder. Tick the accounts, write a caption, set when the first one goes out and the gap to the next.
+- Each video shows a thumbnail and the time it will get. Every video becomes one post per account.
+
 **Queue** (the page you land on)
 
-- *Schedule videos*: drop or choose videos, or tick videos from the watched folder. Tick the accounts, write a caption, set when the first one goes out and the gap to the next. Each video shows the time it will get. Every video becomes one post per account.
 - *Needs attention*: posts that failed for good, with the reason and a Retry button.
-- *Upcoming*: grouped by day. Open *Edit* on a post to change its title, caption or time, to post it now, or to delete it.
+- *Upcoming*: grouped by day. *Edit* on a post changes its title, caption or time, posts it now, or deletes it.
 - *Posted*: the latest 50, with links.
 
-**Publishing / Staging switch** (top right, on every page)
+**Calendar**
+
+- A month of posts, Monday first: each day shows its posts with their time and platform colour.
+- Click a day to see and edit its posts below, or use *Schedule on this day* to start a new post on that date.
+
+**Thumbnails** are made in the app's window from the video itself and remembered there, so a posted video keeps its picture after Postora deletes its uploaded copy. A video the app cannot decode (some phone formats) shows a placeholder.
+
+**Publishing / Staging switch** (bottom of the sidebar, on every page)
 
 - *Publishing*: the queue runs; posts go out when due.
 - *Staging*: the whole queue is on hold. Nothing is posted, even when due or when you press *Post now*. Switch back and everything overdue goes out, oldest first. The choice is kept across restarts.
@@ -120,7 +133,9 @@ src/lib/server/
   service/      types.ts (Service, Mode), service.ts: every action a front end may take, with its rules
   mcp.ts        MCP tools, each one a service call
   app.ts        wires the parts together
-src/routes/     dashboard pages, upload endpoint, /mcp: thin callers of the service
+src/lib/        components/ (PostRow, NewPostDialog, Thumb), thumbs.ts (thumbnails made in the window),
+                calendar.ts, format.ts, ui.svelte.ts (state of the New post dialog)
+src/routes/     the shell and its pages (queue, calendar, settings, help), media endpoint, /mcp: thin callers of the service
 test/           scheduler and service tests, on an in-memory database with scripted platforms
 start.js        entry of the Node app: local-only defaults
 src-tauri/      the desktop shell (Rust, Tauri): window, tray icon, runs the Node app as a hidden child

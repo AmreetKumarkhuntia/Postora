@@ -2,15 +2,7 @@ import { fail } from '@sveltejs/kit';
 import { app } from '#lib/server/app.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = () => {
-	const { service } = app();
-	return {
-		accounts: service.accounts(),
-		platforms: service.platforms(),
-		watchDir: service.watchDir(),
-		watchedCount: service.watched().length,
-	};
-};
+export const load: PageServerLoad = () => ({ platforms: app().service.platforms() });
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 

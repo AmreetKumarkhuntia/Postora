@@ -40,6 +40,10 @@
 	</div>
 {/snippet}
 
+<header class="page-head">
+	<h1>Help</h1>
+</header>
+
 <div class="stack page">
 	<section class="card stack" aria-labelledby="connect-heading">
 		<h2 id="connect-heading">Connect an agent</h2>
@@ -114,7 +118,7 @@
 
 <style>
 	.page {
-		max-width: 760px;
+		max-width: 46rem;
 	}
 
 	h3 {
@@ -133,7 +137,7 @@
 		margin: 0;
 		padding: 0.6rem 0.8rem;
 		border: 1px solid var(--line);
-		border-radius: 7px;
+		border-radius: var(--radius-s);
 		background: var(--bg);
 		overflow-x: auto;
 	}

@@ -1,28 +1,10 @@
 import { fail } from '@sveltejs/kit';
 import { app } from '#lib/server/app.ts';
-import type { Post } from '#lib/server/core/types.ts';
-import { displayName } from '#lib/server/media/media.ts';
 import type { MediaSource } from '#lib/server/media/types.ts';
 import type { Mode } from '#lib/server/service/types.ts';
-import type { Actions, PageServerLoad } from './$types';
+import type { Actions } from './$types';
 
 const UNIT_MS = { minutes: 60_000, hours: 3_600_000, days: 86_400_000 };
-
-const withFile = (post: Post) => ({ ...post, file: displayName(post.mediaPath) });
-
-export const load: PageServerLoad = () => {
-	const { service } = app();
-	const { upcoming, failed, posted } = service.overview();
-	return {
-		upcoming: upcoming.map(withFile),
-		failed: failed.map(withFile),
-		posted: posted.map(withFile),
-		accounts: service.accounts(),
-		watchDir: service.watchDir(),
-		watched: service.watched().map(({ name, size, scheduled }) => ({ name, size, scheduled })),
-		now: Date.now(),
-	};
-};
 
 function act(run: () => unknown) {
 	try {
@@ -46,6 +28,7 @@ function pickedVideos(raw: FormDataEntryValue | null): { mediaPath: string; titl
 	});
 }
 
+/** The queue's actions. Every page posts to these (`/?/update` and so on); the data they change is loaded by the layout. */
 export const actions: Actions = {
 	schedule: async ({ request }) => {
 		const form = await request.formData();

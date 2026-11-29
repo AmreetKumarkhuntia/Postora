@@ -6,6 +6,9 @@ export const clock = (ms: number) => new Date(ms).toLocaleTimeString(undefined, 
 /** "Mon 30 Nov, 18:00" */
 export const when = (ms: number) => new Date(ms).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
+/** "Sun 29 Nov" */
+export const shortDay = (ms: number) => new Date(ms).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+
 /** Heading for the day a post falls on, relative to `now`. */
 export function dayLabel(ms: number, now: number): string {
 	const midnight = (time: number) => new Date(time).setHours(0, 0, 0, 0);

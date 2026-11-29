@@ -5,7 +5,7 @@
 
 	let { data, form }: PageProps = $props();
 
-	/** The platform whose login is open in another tab right now. */
+	/** The platform whose login is open in the browser right now. */
 	let connecting = $state('');
 
 	const connect: SubmitFunction = ({ formData }) => {
@@ -18,6 +18,10 @@
 
 	const name = (platform: string) => (platform === 'youtube' ? 'YouTube' : platform[0]!.toUpperCase() + platform.slice(1));
 </script>
+
+<header class="page-head">
+	<h1>Settings</h1>
+</header>
 
 <div class="stack page">
 	{#if form?.error}<p class="alert" role="alert">{form.error}</p>{/if}
@@ -65,7 +69,7 @@
 
 	<section class="card stack" aria-labelledby="folder-heading">
 		<h2 id="folder-heading">Watched folder</h2>
-		<p class="muted small">Videos in this folder show up on the Queue page, ready to schedule without uploading. Postora never changes or deletes them.</p>
+		<p class="muted small">Videos in this folder show up when you make a new post, ready to schedule without uploading. Postora never changes or deletes them.</p>
 		<form class="inline" method="POST" action="?/watchDir" use:enhance={() => ({ update }) => update({ reset: false })}>
 			<label class="field">
 				<span>Folder on this PC</span>
@@ -73,7 +77,16 @@
 			</label>
 			<button class="primary">Save</button>
 		</form>
-		{#if data.watchDir}<p class="small muted">{data.watchedCount} {data.watchedCount === 1 ? 'video' : 'videos'} found.</p>{/if}
+		{#if data.watchDir}<p class="small muted">{data.watched.length} {data.watched.length === 1 ? 'video' : 'videos'} found.</p>{/if}
+	</section>
+
+	<section class="card stack" aria-labelledby="tray-heading">
+		<h2 id="tray-heading">Running in the background</h2>
+		<p class="muted small">
+			Closing this window does not stop Postora. It keeps posting from the system tray, next to the clock. Windows hides new tray icons under the
+			<strong>^</strong> arrow: drag the Postora icon out of there to keep it in view. Click the icon to open this window again; right-click it for
+			<strong>Start when I sign in</strong> and <strong>Quit</strong>.
+		</p>
 	</section>
 
 	<p class="muted small">To let an AI agent schedule and publish for you, see <a href="/help">Help: connect an agent</a>.</p>
@@ -81,19 +94,19 @@
 
 <style>
 	.page {
-		max-width: 720px;
+		max-width: 46rem;
 	}
 
 	.accounts {
 		display: grid;
-		gap: 0.5rem;
+		gap: 0.6rem;
 	}
 
 	.accounts li {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.7rem;
+		gap: 0.75rem;
 	}
 
 	.who {
@@ -112,7 +125,6 @@
 		margin-top: 0.4rem;
 	}
 
-	.buttons,
 	.inline {
 		display: flex;
 		flex-wrap: wrap;

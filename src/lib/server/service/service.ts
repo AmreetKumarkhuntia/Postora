@@ -102,6 +102,12 @@ export function createService(deps: ServiceDeps): Service {
 			if (!posts.mediaInUse(post.mediaPath)) media.removeUpload(post.mediaPath);
 		},
 
+		postMedia(id) {
+			const { mediaPath } = existing(id);
+			if (!existsSync(mediaPath)) throw new Error(`The video of post #${id} is no longer on this PC.`);
+			return mediaPath;
+		},
+
 		mode: () => (settings.get('mode') === 'staging' ? 'staging' : 'publishing'),
 		setMode(mode) {
 			if (mode !== 'staging' && mode !== 'publishing') throw new Error(`Unknown mode "${String(mode)}".`);
