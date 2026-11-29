@@ -39,7 +39,10 @@
 				<li>
 					<span class="tag {account.platform}">{account.platform}</span>
 					<span class="who">
-						<strong>{account.label}</strong>
+						<strong>
+							{account.label}
+							{#if data.brokenLogins.some((login) => login.accountId === account.id)}<span class="tag broken">login not working</span>{/if}
+						</strong>
 						<span class="muted small">{account.id}</span>
 						{#if account.expiresAt}<span class="muted small">Login ends {when(Date.parse(account.expiresAt))}</span>{/if}
 					</span>
@@ -114,6 +117,12 @@
 		flex: 1 1 12rem;
 		min-width: 0;
 		overflow-wrap: anywhere;
+	}
+
+	.broken {
+		border-color: transparent;
+		background: var(--danger-soft);
+		color: var(--danger);
 	}
 
 	.confirm summary {

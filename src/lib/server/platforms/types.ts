@@ -14,6 +14,10 @@ export interface Accounts {
 	/** Runs the platform's login in the browser of this machine. */
 	connect(platform: string): Promise<Account[]>;
 	disconnect(id: string): Promise<void>;
+	/** Ids of connected accounts whose login is known not to work right now. */
+	broken(): string[];
+	/** Tries every login with a cheap read, so a dead one is known before a post is due. */
+	check(): Promise<void>;
 }
 
 export interface Platforms {

@@ -4,7 +4,7 @@ import { app } from '#lib/server/app.ts';
 
 export const init: ServerInit = () => {
 	// The build runs the app to analyse it; that must never touch the queue.
-	if (!building) app().scheduler.start();
+	if (!building) app().start();
 };
 
 const LOCAL = new Set(['localhost', '127.0.0.1', '[::1]']);

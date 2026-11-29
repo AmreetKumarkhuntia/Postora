@@ -14,6 +14,9 @@
 	const accounts: { id: string; label: string }[] = $derived(page.data.accounts);
 	const account = $derived(accounts.find((a) => a.id === post.accountId)?.label ?? post.accountId);
 	const open = $derived(post.status === 'pending' || post.status === 'failed');
+	const brokenLogins: { accountId: string }[] = $derived(page.data.brokenLogins);
+	/** Still waiting, on an account that cannot post right now. */
+	const loginNeeded = $derived(post.status === 'pending' && brokenLogins.some((login) => login.accountId === post.accountId));
 
 	const progress = $derived.by(() => {
 		if (post.status === 'publishing') return 'Publishing now';
@@ -52,7 +55,11 @@
 	</div>
 
 	<div class="side">
-		{#if progress}<span class="state small">{progress}</span>{/if}
+		{#if loginNeeded}
+			<span class="state small warn">Login needed</span>
+		{:else if progress}
+			<span class="state small">{progress}</span>
+		{/if}
 		{#if post.status === 'posted' && post.resultUrl}
 			<a class="small" href={post.resultUrl} target="_blank" rel="noreferrer">View post</a>
 		{/if}
@@ -175,6 +182,7 @@
 	}
 
 	.failed .state,
+	.state.warn,
 	.problem {
 		color: var(--danger);
 	}

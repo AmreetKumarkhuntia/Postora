@@ -9,14 +9,21 @@ const HOUR = 3_600_000;
 
 function setup() {
 	const { posts, settings } = openStore(':memory:');
+	const broken = new Set<string>();
 	const accounts: Accounts = {
 		platforms: ['youtube', 'instagram'],
 		list: () => [
 			{ id: 'youtube:1', platform: 'youtube', label: 'Channel' },
 			{ id: 'instagram:1', platform: 'instagram', label: '@reels' },
 		],
-		connect: async () => [],
+		// a login that brings back the YouTube channel only
+		connect: async () => {
+			broken.clear();
+			return [{ id: 'youtube:1', platform: 'youtube', label: 'Channel' }];
+		},
 		disconnect: async () => {},
+		broken: () => [...broken],
+		check: async () => {},
 	};
 	const publisher: Publisher = {
 		check: ({ title }) => (title === 'bad' ? 'Bad title.' : undefined),
@@ -34,7 +41,7 @@ function setup() {
 	};
 	const kicks = { count: 0 };
 	const service = createService({ posts, settings, accounts, publisher: () => publisher, media, kick: () => void kicks.count++, now: () => 0 });
-	return { service, posts, kicks, removed };
+	return { service, posts, kicks, removed, broken };
 }
 
 describe('service', () => {
@@ -83,6 +90,28 @@ describe('service', () => {
 		expect(service.mode()).toBe('publishing');
 		expect(kicks.count).toBe(2);
 		expect(() => service.setMode('other' as never)).toThrow('Unknown mode');
+	});
+
+	it('reports broken logins by name, and only for accounts that are still connected', () => {
+		const { service, broken } = setup();
+		broken.add('instagram:1');
+		broken.add('youtube:gone');
+
+		expect(service.brokenLogins()).toEqual([{ accountId: 'instagram:1', label: '@reels', platform: 'instagram' }]);
+	});
+
+	it('queues the failed posts of a reconnected account again, and leaves other accounts alone', async () => {
+		const { service, posts, kicks } = setup();
+		const [channel, reels] = service.schedule({ videos: [{ mediaPath: '/a.mp4', title: 'A' }], accountIds: ['youtube:1', 'instagram:1'], caption: '', firstAt: HOUR, everyMs: 0 });
+		posts.markFailed(channel!.id, 1, 'The login for Channel no longer works.');
+		posts.markFailed(reels!.id, 1, 'The login for @reels no longer works.');
+		kicks.count = 0;
+
+		await service.connect('youtube');
+
+		expect(posts.get(channel!.id)).toMatchObject({ status: 'pending', attempts: 0, error: null, nextAttemptAt: 0 });
+		expect(posts.get(reels!.id)!.status).toBe('failed');
+		expect(kicks.count).toBe(1);
 	});
 
 	it('frees an uploaded copy only when the last post that needs it is deleted', () => {

@@ -8,6 +8,8 @@ import { createSociocon } from './platforms/sociocon';
 import { createService } from './service/service';
 import { openStore } from './store/sqlite';
 
+const LOGIN_CHECK_MS = 6 * 60 * 60_000;
+
 /** The only place that knows which storage, platforms and scheduler make up Postora. */
 function create() {
 	const dataDir = process.env.POSTORA_DATA_DIR ?? join(homedir(), '.postora');
@@ -16,7 +18,7 @@ function create() {
 
 	const { posts, settings } = openStore(join(dataDir, 'postora.db'));
 	const media = createMedia(join(dataDir, 'media'), () => settings.get('watchDir') || undefined);
-	const sociocon = createSociocon(dryRun);
+	const sociocon = createSociocon({ dryRun, brokenInDryRun: (process.env.POSTORA_DRY_RUN_BROKEN_LOGIN ?? '').split(',').filter(Boolean) });
 	const service = createService({
 		posts,
 		settings,
@@ -36,7 +38,18 @@ function create() {
 	});
 	media.sweep(posts.mediaPaths(), Date.now());
 
-	return { scheduler, service, media, dryRun };
+	let started = false;
+	/** Begins the background work: the queue, and a look at every login now and every few hours. */
+	function start() {
+		if (started) return;
+		started = true;
+		scheduler.start();
+		const checkLogins = () => void service.checkLogins().catch((error) => console.error('[logins] check failed', error));
+		checkLogins();
+		setInterval(checkLogins, LOGIN_CHECK_MS);
+	}
+
+	return { scheduler, service, media, dryRun, start };
 }
 
 // One app per process. Vite re-runs this module on edits in dev, and a second scheduler would post everything twice.

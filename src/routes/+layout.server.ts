@@ -17,6 +17,7 @@ export const load: LayoutServerLoad = () => {
 		dryRun,
 		mode: service.mode(),
 		expiring: service.expiring(),
+		brokenLogins: service.brokenLogins(),
 		upcoming: upcoming.map(view),
 		failed: failed.map(view),
 		posted: posted.map(view),

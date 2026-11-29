@@ -1,6 +1,6 @@
 {
 	"name": "postora",
-	"version": "0.3.0",
+	"version": "0.3.1",
 	"description": "Schedule YouTube Shorts and Instagram Reels from a local dashboard or an agent",
 	"private": true,
 	"type": "module",

@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { AccountStore, InstagramConnector, YouTubeConnector } from 'sociocon';
-import { PermanentError } from '../core/errors';
+import { LoginError, PermanentError } from '../core/errors';
 import type { Post, Publisher } from '../core/types';
+import { isLoginProblem } from './login-problem';
 import type { Platforms, Reel } from './types';
 
 // shortcut: "already posted?" matches a recent item by title/caption, so two posts with identical text to one
@@ -10,25 +11,14 @@ import type { Platforms, Reel } from './types';
 const SKEW_MS = 60_000;
 const since = (time: string | undefined, post: Post) => time !== undefined && Date.parse(time) >= (post.startedAt ?? 0) - SKEW_MS;
 
-function checked(publisher: Publisher): Publisher {
-	return {
-		check: (text) => publisher.check(text),
-		findPublished: (post) => publisher.findPublished(post),
-		async publish(post) {
-			if (!existsSync(post.mediaPath)) throw new PermanentError(`The video file is gone: ${post.mediaPath}`);
-			try {
-				return await publisher.publish(post);
-			} catch (error) {
-				// sociocon validates with its own zod copy, so instanceof would not match.
-				if (error instanceof Error && error.name === 'ZodError') throw new PermanentError(`sociocon rejected the post: ${error.message}`);
-				throw error;
-			}
-		},
-	};
+export interface SocioconOptions {
+	/** Walk the whole queue without touching any account. */
+	dryRun?: boolean;
+	/** Dry run only: account ids that behave as if their login had been revoked. */
+	brokenInDryRun?: string[];
 }
 
-/** `dryRun` walks the whole queue without touching any account. */
-export function createSociocon(dryRun = false): Platforms {
+export function createSociocon({ dryRun = false, brokenInDryRun = [] }: SocioconOptions = {}): Platforms {
 	const store = new AccountStore();
 	// A connector caches its API client per account, so make one per call: a login renewed elsewhere is picked up at once.
 	const connectors = {
@@ -39,6 +29,40 @@ export function createSociocon(dryRun = false): Platforms {
 		if (!Object.hasOwn(connectors, platform)) throw new Error(`Unknown platform "${platform}".`);
 		return connectors[platform as keyof typeof connectors]();
 	};
+
+	const broken = new Set<string>();
+	const revoked = () => new Error('invalid_grant (simulated in the dry run)');
+
+	/** Runs one call for an account and keeps `broken` true to what the call shows about its login. */
+	async function watched<T>(accountId: string, call: () => Promise<T>): Promise<T> {
+		if (!store.get(accountId)) throw new LoginError(`${accountId} is not connected. Connect it in Settings and this post goes out by itself.`);
+		try {
+			const result = await call();
+			broken.delete(accountId);
+			return result;
+		} catch (error) {
+			if (!isLoginProblem(error)) throw error;
+			broken.add(accountId);
+			throw new LoginError(`The login for ${store.get(accountId)?.label ?? accountId} no longer works. Connect it again and this post goes out by itself.`);
+		}
+	}
+
+	function checked(publisher: Publisher): Publisher {
+		return {
+			check: (text) => publisher.check(text),
+			findPublished: (post) => watched(post.accountId, () => publisher.findPublished(post)),
+			async publish(post) {
+				if (!existsSync(post.mediaPath)) throw new PermanentError(`The video file is gone: ${post.mediaPath}`);
+				try {
+					return await watched(post.accountId, () => publisher.publish(post));
+				} catch (error) {
+					// sociocon validates with its own zod copy, so instanceof would not match.
+					if (error instanceof Error && error.name === 'ZodError') throw new PermanentError(`sociocon rejected the post: ${error.message}`);
+					throw error;
+				}
+			},
+		};
+	}
 
 	const publishers: Record<string, Publisher> = {
 		youtube: {
@@ -80,9 +104,16 @@ export function createSociocon(dryRun = false): Platforms {
 		},
 	};
 
+	/** The cheapest read that still needs a working login. */
+	const probes: Record<string, (accountId: string) => Promise<unknown>> = {
+		youtube: (accountId) => connectors.youtube().listVideos({ account_id: accountId, max_results: 1 }),
+		instagram: (accountId) => connectors.instagram().listMedia({ account_id: accountId, limit: 1 }),
+	};
+
 	const pretend = (real: Publisher): Publisher => ({
 		check: real.check,
 		async publish(post) {
+			if (brokenInDryRun.includes(post.accountId)) throw revoked();
 			await sleep(5_000);
 			console.log(`[dry run] would post ${post.mediaPath} to ${post.accountId}`);
 			return { id: `dry-run-${post.id}` };
@@ -99,8 +130,13 @@ export function createSociocon(dryRun = false): Platforms {
 		accounts: {
 			platforms: Object.keys(connectors),
 			list: () => store.list(),
-			connect: (platform) => connector(platform).connect(),
+			async connect(platform) {
+				const connected = await connector(platform).connect();
+				for (const account of connected) broken.delete(account.id);
+				return connected;
+			},
 			async disconnect(id) {
+				broken.delete(id);
 				const account = store.get(id);
 				if (!account) return;
 				try {
@@ -108,6 +144,14 @@ export function createSociocon(dryRun = false): Platforms {
 				} finally {
 					// Forget the login here even if revoking it on the platform failed.
 					store.remove(id);
+				}
+			},
+			broken: () => [...broken],
+			async check() {
+				for (const account of store.list()) {
+					const probe = dryRun ? async () => (brokenInDryRun.includes(account.id) ? Promise.reject(revoked()) : undefined) : probes[account.platform];
+					// watched() records a login problem; any other failure (offline, quota) says nothing about the login
+					if (probe) await watched(account.id, () => probe(account.id)).catch(() => {});
 				}
 			},
 		},

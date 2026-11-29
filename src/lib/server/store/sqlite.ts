@@ -90,6 +90,12 @@ export function openStore(path: string): Store {
 				now,
 				id,
 			),
+		retryFailed: (accountId, now) =>
+			Number(
+				db
+					.prepare(`UPDATE posts SET status = 'pending', attempts = 0, nextAttemptAt = ?, error = NULL WHERE status = 'failed' AND accountId = ?`)
+					.run(now, accountId).changes,
+			),
 		remove: (id) => changed(`DELETE FROM posts WHERE id = ? AND status != 'publishing'`, id),
 		mediaInUse: (mediaPath) => one(`SELECT * FROM posts WHERE mediaPath = ? AND status != 'posted' LIMIT 1`, mediaPath) !== undefined,
 		mediaPaths: () => (db.prepare(`SELECT DISTINCT mediaPath FROM posts`).all() as { mediaPath: string }[]).map((row) => row.mediaPath),

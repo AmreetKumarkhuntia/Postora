@@ -1,6 +1,6 @@
 <script lang="ts">
 	import '../app.css';
-	import { enhance } from '$app/forms';
+	import { enhance, type SubmitFunction } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import favicon from '#lib/assets/favicon.svg';
@@ -12,6 +12,22 @@
 	let { data, children }: LayoutProps = $props();
 
 	const staging = $derived(data.mode === 'staging');
+
+	/** The platform whose login is open in the browser right now. */
+	let reconnecting = $state('');
+	let reconnectProblem = $state('');
+
+	// The connect action lives on the Settings page and waits for the login in the browser, up to 5 minutes.
+	const reconnect: SubmitFunction = ({ formData }) => {
+		reconnecting = String(formData.get('platform'));
+		reconnectProblem = '';
+		return async ({ result, update }) => {
+			reconnecting = '';
+			if (result.type === 'failure') reconnectProblem = String(result.data?.error ?? 'The login did not work.');
+			await update({ navigate: false, reset: false });
+		};
+	};
+
 	const waiting = $derived(data.upcoming.length);
 
 	// 24x24 outlines
@@ -82,6 +98,20 @@
 		{#if staging}
 			<p class="notice" role="status"><strong>Staging:</strong> the queue is on hold. Nothing is posted, even when due, until you switch to Publishing.</p>
 		{/if}
+		{#each data.brokenLogins as login (login.accountId)}
+			<div class="alert login" role="alert">
+				<p>
+					The login for <strong>{login.label}</strong> has stopped working, so its posts cannot go out. Connect it again, choosing the same account,
+					and they are sent by themselves.
+				</p>
+				<form method="POST" action="/settings?/connect" use:enhance={reconnect}>
+					<button name="platform" value={login.platform} disabled={!!reconnecting}>
+						{reconnecting === login.platform ? 'Waiting for the login in your browser' : 'Reconnect'}
+					</button>
+				</form>
+			</div>
+		{/each}
+		{#if reconnectProblem}<p class="alert" role="alert">{reconnectProblem}</p>{/if}
 		{#each data.expiring as login (login.label)}
 			<p class="notice">
 				{#if login.expired}
@@ -250,6 +280,22 @@
 
 	.mode[aria-checked='true'] .thumb {
 		margin-left: auto;
+	}
+
+	.login {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.6rem 1rem;
+	}
+
+	.login p {
+		flex: 1 1 18rem;
+	}
+
+	.login button {
+		color: var(--text);
 	}
 
 	main {

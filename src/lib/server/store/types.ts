@@ -11,6 +11,8 @@ export interface PostStore extends PostQueue {
 	update(id: number, changes: PostChanges): boolean;
 	/** Makes a pending or failed post due now, with a fresh set of retries. */
 	runNow(id: number, now: number): boolean;
+	/** Queues every failed post of an account again, due now. Returns how many. */
+	retryFailed(accountId: string, now: number): number;
 	/** False when the post is publishing right now. */
 	remove(id: number): boolean;
 	/** True while a post that has not gone out still needs this file. */

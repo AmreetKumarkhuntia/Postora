@@ -44,7 +44,16 @@ export function createMcpServer(service: Service, media: Media): McpServer {
 		server.registerTool(name, { description, inputSchema: input, annotations: { destructiveHint: destructive } }, callback as never);
 	}
 
-	tool('accounts_list', 'Connected YouTube and Instagram accounts. Use an id as account_ids in posts_schedule.', {}, () => service.accounts());
+	tool(
+		'accounts_list',
+		'Connected YouTube and Instagram accounts. Use an id as account_ids in posts_schedule. ' +
+			'An account whose `login` is not "ok" cannot post until the user reconnects it in Postora; you cannot do that for them.',
+		{},
+		() => {
+			const broken = new Set(service.brokenLogins().map((login) => login.accountId));
+			return service.accounts().map((account) => ({ ...account, login: broken.has(account.id) ? 'not working' : 'ok' }));
+		},
+	);
 
 	tool('media_list', 'Videos in the watched folder on this PC, newest first, and whether each is already scheduled.', {}, () =>
 		service.watched().map((file) => ({ file_path: file.path, size_bytes: file.size, modified_at: iso(file.modifiedAt), scheduled: file.scheduled })),

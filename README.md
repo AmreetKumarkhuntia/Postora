@@ -84,6 +84,7 @@ Times are ISO 8601 with an offset, e.g. `2026-12-01T18:00:00+05:30`. Agents and 
 - Every 30 seconds Postora publishes whatever is due, one post at a time, oldest first. YouTube videos are uploaded as **public** at that moment; a vertical video up to 3 minutes becomes a Short.
 - **Missed posts:** after the PC was off or asleep, everything overdue goes out as soon as Postora is back, oldest first.
 - **Retries:** a failed post is tried again after 1 min, 5 min, 30 min, 2 h and 6 h, then moves to *Needs attention*. A missing video file or invalid text fails at once.
+- **Broken logins:** Postora tries every account's login when it starts and every 6 hours. When one has stopped working (revoked, expired, password changed), every page shows a banner with a **Reconnect** button and that account's upcoming posts are marked *Login needed*. A post that comes due meanwhile fails at once with that reason instead of retrying for hours; other accounts keep posting. After you reconnect the same account, its failed posts are queued again by themselves.
 - **No double posts:** before any retry, and after a crash in the middle of a post, Postora looks at the account's latest uploads for the same title (YouTube) or caption (Instagram) and marks the post as done if it is already there.
 - **Uploaded copies** are deleted once every post that uses them has gone out. Uploads never scheduled are removed after a day.
 
@@ -91,6 +92,7 @@ Times are ISO 8601 with an offset, e.g. `2026-12-01T18:00:00+05:30`. Agents and 
 
 - The PC must be on and Postora running (window open or in the tray) for a post to go out on time.
 - Instagram logins end after about 60 days. The dashboard warns a week ahead; reconnect in Settings.
+- YouTube logins end after 7 days while your Google Cloud app is still in *Testing*. Publish its OAuth consent screen (*In production*) to stop that; see the sociocon README.
 - Platform quotas apply: about 100 YouTube uploads a day per Google Cloud project, 50 to 100 Instagram API posts per 24 hours per account.
 - Two posts with identical text to the same account within the same retry window can be mistaken for each other by the double-post check.
 - No login on the dashboard: it only listens on `127.0.0.1` and refuses requests addressed to any other host.
@@ -104,6 +106,7 @@ Everything is in `~/.postora/`: `postora.db` (queue, history, settings) and `med
 | `PORT` | `7496` | Port of the dashboard and MCP endpoint |
 | `POSTORA_DATA_DIR` | `~/.postora` | Where the database and uploads live |
 | `POSTORA_DRY_RUN` | | `1`: go through the whole queue without posting anything |
+| `POSTORA_DRY_RUN_BROKEN_LOGIN` | | Dry run only: account ids, comma-separated, that behave as if their login had been revoked |
 | `POSTORA_NO_OPEN` | | `1`: `npm start` does not open a window |
 
 Only one Postora can use a data folder at a time; a second one stops with "already running".

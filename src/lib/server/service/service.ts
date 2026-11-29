@@ -42,8 +42,23 @@ export function createService(deps: ServiceDeps): Service {
 
 		platforms: () => accounts.platforms,
 		accounts: () => accounts.list(),
-		connect: (platform) => accounts.connect(platform),
+		async connect(platform) {
+			const connected = await accounts.connect(platform);
+			// What failed while the login was gone gets another go, without a click per post.
+			const requeued = connected.reduce((count, a) => count + posts.retryFailed(a.id, now()), 0);
+			if (requeued) deps.kick();
+			return connected;
+		},
 		disconnect: (id) => accounts.disconnect(id),
+
+		brokenLogins() {
+			const connected = accounts.list();
+			return accounts.broken().flatMap((id) => {
+				const found = connected.find((a) => a.id === id);
+				return found ? [{ accountId: found.id, label: found.label, platform: found.platform }] : [];
+			});
+		},
+		checkLogins: () => accounts.check(),
 
 		expiring() {
 			const open = posts.open();

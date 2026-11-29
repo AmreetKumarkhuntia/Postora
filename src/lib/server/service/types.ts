@@ -41,6 +41,13 @@ export interface ExpiringLogin {
 	expired: boolean;
 }
 
+/** A connected account whose login has stopped working. */
+export interface BrokenLogin {
+	accountId: string;
+	label: string;
+	platform: string;
+}
+
 export interface WatchedFile extends MediaFile {
 	/** A post already uses this file. */
 	scheduled: boolean;
@@ -54,10 +61,14 @@ export interface Service {
 	overview(): Overview;
 	platforms(): string[];
 	accounts(): Account[];
+	/** Runs the login, then queues again whatever had failed for the accounts it brought back. */
 	connect(platform: string): Promise<Account[]>;
 	disconnect(id: string): Promise<void>;
 	/** Logins that end within a week, or before a post scheduled on them. */
 	expiring(): ExpiringLogin[];
+	/** Logins that have stopped working, as last seen by a post or a check. */
+	brokenLogins(): BrokenLogin[];
+	checkLogins(): Promise<void>;
 	/** One post per video per account; video i goes out at firstAt + i × everyMs. Stores nothing unless all are valid. */
 	schedule(input: ScheduleInput): Post[];
 	/** Edits a post that has not gone out; a failed one is queued again. */
